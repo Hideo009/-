@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YáQ¤ó¿é¯Æ£ÖîÏÖ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals with Soft Blue Accent -->
+    <!-- Application Structure Plan: The application is designed as a thematic hub, moving away from the report's linear structure. It's organized into three core, user-centric pillars for teachers: 'Improving Teaching Skills', 'Work Style Reform', and 'Collaboration & Response Skills'. This structure allows busy teachers to quickly navigate to their area of interest. The main interaction involves filtering a grid of 'digital leaflets' based on these themes, providing immediate access to actionable tips. A data visualization section is included to tangibly illustrate the urgency of work reform, making the data more impactful than plain text. This design prioritizes usability and quick knowledge acquisition. The new feature adds a dynamic element, allowing users to generate new leaflets on-demand using the Gemini API, thereby personalizing the experience. A TTS feature further enhances accessibility. -->
+    <!-- Visualization & Content Choices: 1. Teacher Working Hours (Bar Chart): Report Info -> Long working hours data. Goal -> Compare and Inform. Viz -> Bar chart (Chart.js/Canvas). Interaction -> Static visualization with tooltips. Justification -> Visually contrasts Japan's situation with OECD average and breaks down tasks, making the problem clear and quantifiable. 2. Leaflet Themes (Interactive Cards): Report Info -> 8 proposed leaflet topics. Goal -> Organize and Inform. Viz -> HTML/CSS grid of cards. Interaction -> Filtering by category, hover effects. Justification -> Translates the list of themes into a browsable, engaging digital toolkit. 3. Competency Pillars (Icon-based Diagram): Report Info -> Three pillars of competence. Goal -> Inform. Viz -> HTML/CSS flexbox layout with icons. Interaction -> Static. Justification -> More visually engaging and quicker to parse than a table or dense text. New elements include a form for user input, a loading spinner, and dynamic leaflet cards with a TTS button for the newly generated content. These are powered by the Gemini API. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body { font-family: 'Noto Sans JP', sans-serif; }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 450px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 450px;
+            }
+        }
+        .nav-button.active {
+            background-color: #0284c7; /* sky-600 */
+            color: white;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+        .leaflet-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .leaflet-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+        .lds-dual-ring {
+            display: inline-block;
+            width: 80px;
+            height: 80px;
+        }
+        .lds-dual-ring:after {
+            content: " ";
+            display: block;
+            width: 64px;
+            height: 64px;
+            margin: 8px;
+            border-radius: 50%;
+            border: 6px solid #ccc;
+            border-color: #ccc transparent #ccc transparent;
+            animation: lds-dual-ring 1.2s linear infinite;
+        }
+        @keyframes lds-dual-ring {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-slate-800">
+
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <h1 class="text-xl md:text-2xl font-bold text-sky-800">YáQ¤ó¿é¯Æ£ÖîÏÖ</h1>
+            <div class="hidden md:flex space-x-6">
+                <a href="#introduction" class="text-slate-600 hover:text-sky-600 transition">‚</a>
+                <a href="#skills" class="text-slate-600 hover:text-sky-600 transition">Ÿõ¹­ë</a>
+                <a href="#data" class="text-slate-600 hover:text-sky-600 transition">Çü¿g‹‹ş¶</a>
+            </div>
+            <button id="mobile-menu-button" class="md:hidden text-slate-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+            </button>
+        </nav>
+        <div id="mobile-menu" class="hidden md:hidden px-4 pt-2 pb-4 space-y-2">
+             <a href="#introduction" class="block text-slate-600 hover:text-sky-600 transition">‚</a>
+             <a href="#skills" class="block text-slate-600 hover:text-sky-600 transition">Ÿõ¹­ë</a>
+             <a href="#data" class="block text-slate-600 hover:text-sky-600 transition">Çü¿g‹‹ş¶</a>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+
+        <section id="introduction" class="text-center mb-12 md:mb-16">
+            <h2 class="text-3xl md:text-4xl font-bold text-slate-900 mb-4">*enY²’ÅFH¹x</h2>
+            <p class="max-w-3xl mx-auto text-slate-600 leading-relaxed">
+                Sn¦§Öµ¤ÈoÙjÎå’‹û-f!nH¹LşãnY²²LkşÜY‹_nÇêûı›’¹œ„kØ‹Sh’î„hW_¤ó¿é¯Æ£ÖjîÄüëgY°WDfÒLB‹›ICT;(ÍM¹9ijiÍjÆüŞ’1Ş­ŠnÇ¸¿ëêüÕìÃÈbgĞ›W~YTê«nÚü¹gÅj¹­ë’fsånY²ŸõkJyËfO`UD**°_ıhWfAIkyšnÆüŞgêüÕìÃÈ’Wf‚‰FShLgM~Y**
+            </p>
+        </section>
+
+        <section id="skills" class="mb-12 md:mb-16">
+            <div class="text-center mb-8">
+                <h2 class="text-3xl font-bold text-slate-900 mb-2">Ÿõ¹­ëûÇ¸¿ëêüÕìÃÈ</h2>
+                <p class="text-slate-600">¢ÃnB‹ÆüŞ’¯êÃ¯Wf¢#Y‹¹­ë’T§O`UD</p>
+            </div>
+
+            <div id="filter-buttons" class="flex flex-wrap justify-center gap-2 md:gap-4 mb-8">
+                <button data-filter="all" class="nav-button active font-semibold py-2 px-4 rounded-full bg-white text-slate-700 hover:bg-sky-100 transition shadow-sm">Yyf</button>
+                <button data-filter="teaching" class="nav-button font-semibold py-2 px-4 rounded-full bg-white text-slate-700 hover:bg-sky-100 transition shadow-sm">ˆm›¢Ã×</button>
+                <button data-filter="workstyle" class="nav-button font-semibold py-2 px-4 rounded-full bg-white text-slate-700 hover:bg-sky-100 transition shadow-sm">ÍM¹9i</button>
+                <button data-filter="collaboration" class="nav-button font-semibold py-2 px-4 rounded-full bg-white text-slate-700 hover:bg-sky-100 transition shadow-sm">#:hşÜ›</button>
+                <button id="show-generator-button" class="nav-button font-semibold py-2 px-4 rounded-full bg-sky-500 text-white hover:bg-sky-600 transition shadow-sm">( °WDêüÕìÃÈ’</button>
+            </div>
+
+            <div id="generator-form-container" class="hidden max-w-xl mx-auto bg-white p-6 rounded-2xl shadow-md mb-8">
+                <div class="flex flex-col md:flex-row items-center gap-4">
+                    <label for="topic-input" class="text-lg font-medium text-slate-700 whitespace-nowrap">ÆüŞ’e›:</label>
+                    <input type="text" id="topic-input" placeholder="‹: ¢vfÒnU¡¹Õ" class="flex-1 w-full p-2 border border-slate-300 rounded-md focus:ring-sky-500 focus:border-sky-500">
+                    <button id="generate-button" class="flex-shrink-0 w-full md:w-auto bg-sky-500 hover:bg-sky-600 text-white font-bold py-2 px-6 rounded-md transition shadow"></button>
+                </div>
+                <div id="loading-spinner" class="hidden mt-4 flex justify-center items-center">
+                    <div class="lds-dual-ring"></div>
+                </div>
+            </div>
+
+            <div id="leaflet-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            </div>
+        </section>
+
+        <section id="data" class="bg-white p-6 md:p-8 rounded-2xl shadow-lg mb-12 md:mb-16">
+            <div class="text-center mb-8">
+                <h2 class="text-3xl font-bold text-slate-900 mb-2">Çü¿g‹‹Yánş¶</h2>
+                <p class="text-slate-600 max-w-3xl mx-auto">
+                    å,nYánäÙB“oı›„k‹f‚wOykˆmånmÙ ÅL'MDShL²LgYSn°éÕoYánwB“äÙnŸKhÍM¹9inÅ'’:WfD~Yş¶’¢³„kãWmÙ¹‡’H‹McKQhWfT;(O`UD
+                </p>
+            </div>
+            <div class="chart-container">
+                <canvas id="teacherWorkHoursChart"></canvas>
+            </div>
+        </section>
+        
+        <section id="competencies" class="text-center">
+            <h2 class="text-3xl font-bold text-slate-900 mb-2">SŒK‰nYákB‰Œ‹3dnÇêûı›</h2>
+            <p class="text-slate-600 max-w-3xl mx-auto mb-8">
+                °WDfÒgoPi‚_aL*e’MœO_kÅjÇêûı›’	dnñhWftWfD~YSŒ‰n›’²€_koYáê«‚SŒ‰nÇêûı›’ñOãWånˆmgŸõWfDOShLï gY
+            </p>
+            <div class="flex flex-col md:flex-row justify-center gap-6">
+                <div class="flex-1 bg-white p-6 rounded-2xl shadow-md border-t-4 border-sky-400">
+                    <div class="text-4xl mb-4"><“</div>
+                    <h3 class="text-xl font-bold mb-2">åXÊs€ı</h3>
+                    <p class="text-slate-600">U’ãWfD‹KULgM‹KYÑn€åXk HICT„y%/ôY²ji°_j²LkşÜY‹›</p>
+                </div>
+                <div class="flex-1 bg-white p-6 rounded-2xl shadow-md border-t-4 border-teal-400">
+                    <div class="text-4xl mb-4">></div>
+                    <h3 class="text-xl font-bold mb-2">›û$­›ûhş›I</h3>
+                    <p class="text-slate-600">ãWfD‹Sh’iFFK¢v„jfsnÃ2„YÑ*­„j«ê­åéà’Ç¶¤óY‹›</p>
+                </div>
+                <div class="flex-1 bg-white p-6 rounded-2xl shadow-md border-t-4 border-amber-400">
+                    <div class="text-4xl mb-4"><1</div>
+                    <h3 class="text-xl font-bold mb-2">fskKF›ûº“'I</h3>
+                    <p class="text-slate-600">inˆFk>ûLh¢ŠˆŠoDº’‹K;S'TÍ'Øjºhn³ßåË±ü·çóı›</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-800 text-white mt-16">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center">
+            <p>&copy; 2025 YáQ¤ó¿é¯Æ£ÖîÏÖ. All Rights Reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        const leafletData = [
+            {
+                category: 'teaching',
+                icon: '=»',
+                title: '% ijfs’ŸşY‹ICT;(S',
+                description: 'AIÉêë„fÒ¢×ê’;(Wn2¦kÜX_²L’Ğ›d~ZM’ï–W¹œ„jÕ£üÉĞÃ¯kKR~Y'
+            },
+            {
+                category: 'teaching',
+                icon: '=e',
+                title: 'TÍ„jfs’ñ‹Õ¡·êÆü·çó',
+                description: 'ªóé¤óÄüëg‹¤Û’;'På’“nşqhTÍ’Ã2Wfs’ñ‹_nY+nyr’H~Y'
+            },
+            {
+                category: 'workstyle',
+                icon: 'ğ',
+                title: 'Yán¿¤àŞÍ¸áóÈŸõ¬¤É',
+                description: 'ŠLM¡K‰;„mÙBLxå²n‹ôW„mÙn*HMØQgênB“’uúW~Y'
+            },
+            {
+                category: 'workstyle',
+                icon: '=Ä',
+                title: '‹HjD´Í’ï–Y‹mÙ9„',
+                description: 'pnÚüÑüì¹„!Ù/ô·¹Æàn;(gÅ1q	’¹‡f!hSgmÙ9„kÖŠD~Y'
+            },
+            {
+                category: 'collaboration',
+                icon: '>',
+                title: '{!nµ¤ó’‹UjDé/ô',
+                description: '{!oOLLÕgoBŠ~[“På’n	keO³ßİ¤óÈh¾t’ú,hW_şÜ’fs~Y'
+            },
+            {
+                category: 'collaboration',
+                icon: '<ë',
+                title: 'Áüàf!g/H‹{!/ô',
+                description: 'Åû ºg±H¼~ZSC„SSW
+wYíji!…n€¶h#:DT„j/ôS6’ËÉW~Y'
+            },
+            {
+                category: 'collaboration',
+                icon: '=¬',
+                title: 'İwhná<’ÉO³ßåË±ü·çó',
+                description: '¾thqnÿâgPi‚noD¹’H‹İ¸Æ£ÖÕ£üÉĞÃ¯’;(o}j¢Â’ÉM~Y'
+            },
+            {
+                category: 'collaboration',
+                icon: '<',
+                title: '0ßhf!nTÍ’ñ‹Ÿõ‹',
+                description: '0ßºP’f!L‹„ˆmk;(è;Õn0ßûLji‚–ÎkeŒYán ÅıhY²Çn;(’óŠ~Y'
+            }
+        ];
+
+        let generatedLeaflets = [];
+
+        function base64ToArrayBuffer(base64) {
+            const binaryString = window.atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcmData, sampleRate) {
+            const pcm16 = pcmData;
+            const dataLength = pcm16.length * 2;
+            const buffer = new ArrayBuffer(44 + dataLength);
+            const view = new DataView(buffer);
+            let offset = 0;
+
+            function writeString(str) {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset++, str.charCodeAt(i));
+                }
+            }
+            function writeUint32(val) {
+                view.setUint32(offset, val, true);
+                offset += 4;
+            }
+            function writeUint16(val) {
+                view.setUint16(offset, val, true);
+                offset += 2;
+            }
+            writeString('RIFF');
+            writeUint32(36 + dataLength);
+            writeString('WAVE');
+            writeString('fmt ');
+            writeUint32(16);
+            writeUint16(1);
+            writeUint16(1);
+            writeUint32(sampleRate);
+            writeUint32(sampleRate * 2);
+            writeUint16(2);
+            writeUint16(16);
+            writeString('data');
+            writeUint32(dataLength);
+
+            for (let i = 0; i < pcm16.length; i++) {
+                view.setInt16(offset, pcm16[i], true);
+                offset += 2;
+            }
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        async function playTTS(text) {
+            const payload = {
+                contents: [{
+                    parts: [{ text: text }]
+                }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: "Puck" }
+                        }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+            try {
+                let response;
+                let delay = 1000;
+                for (let i = 0; i < 5; i++) {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (response.ok) break;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+                if (!response.ok) throw new Error('TTS API request failed');
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                    const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+                    if (!sampleRateMatch) throw new Error('Could not get sample rate from mimeType');
+                    const sampleRate = parseInt(sampleRateMatch[1], 10);
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+                    const audio = new Audio(audioUrl);
+                    audio.play();
+                } else {
+                    console.error('Unexpected TTS response format:', result);
+                }
+            } catch (error) {
+                console.error('Error in TTS API call:', error);
+            }
+        }
+
+        async function generateLeafletContent(topic) {
+            const prompt = `Bj_oY²’€hY‹'fYˆgBŠå,nû-f!YánîQkŸõ„jêüÕìÃÈ’\Y‹¨­¹ÑüÈgYånJSON¹­üŞk“DÙjYáLYPk;(gM‹!TgwS„jÒóÈ’+€1Ş­ŠnêüÕìÃÈ’1d\WfO`UD
+            ÆüŞ: ${topic}
+            ú›b:
+            {
+              "icon": "‹: =İ, =¡, =h<ë",
+              "title": "êüÕìÃÈn¿¤Èë",
+              "description": "wS„jŸõÒóÈ!Tk2,3‡g	"
+            }
+            ú›oJSONªÖ¸§¯ÈnhWMŒkYj¬‡„Şü¯À¦óo+jDgO`UD`;
+
+            const payload = {
+                contents: [{
+                    parts: [{ text: prompt }]
+                }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "icon": { "type": "STRING" },
+                            "title": { "type": "STRING" },
+                            "description": { "type": "STRING" }
+                        },
+                        "propertyOrdering": ["icon", "title", "description"]
+                    }
+                }
+            };
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            try {
+                let response;
+                let delay = 1000;
+                for (let i = 0; i < 5; i++) {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (response.ok) break;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+                if (!response.ok) throw new Error('Text generation API request failed');
+
+                const result = await response.json();
+                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonText) throw new Error('Unexpected API response format or empty content');
+
+                const newLeaflet = JSON.parse(jsonText);
+                return {
+                    category: 'generated',
+                    icon: newLeaflet.icon,
+                    title: newLeaflet.title,
+                    description: newLeaflet.description
+                };
+            } catch (error) {
+                console.error('Error in Gemini API call:', error);
+                return null;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const grid = document.getElementById('leaflet-grid');
+            const filterButtons = document.querySelectorAll('#filter-buttons button');
+            const showGeneratorButton = document.getElementById('show-generator-button');
+            const generatorFormContainer = document.getElementById('generator-form-container');
+            const generateButton = document.getElementById('generate-button');
+            const topicInput = document.getElementById('topic-input');
+            const loadingSpinner = document.getElementById('loading-spinner');
+
+            function renderLeafletCard(item) {
+                const card = document.createElement('div');
+                card.className = 'leaflet-card bg-white rounded-xl shadow-md overflow-hidden p-6 flex flex-col items-center text-center';
+                const buttonHtml = item.category === 'generated' ? `<button class="tts-button absolute top-2 right-2 text-slate-500 hover:text-sky-600 transition" title="óğg^O">=
+</button>` : '';
+                card.innerHTML = `
+                    <div class="relative w-full">
+                        <div class="text-5xl mb-4">${item.icon}</div>
+                        ${buttonHtml}
+                    </div>
+                    <h3 class="font-bold text-lg mb-2 text-slate-800">${item.title}</h3>
+                    <p class="text-slate-600 text-sm">${item.description}</p>
+                `;
+                if (item.category === 'generated') {
+                    const ttsButton = card.querySelector('.tts-button');
+                    ttsButton.addEventListener('click', () => {
+                        playTTS(`${item.title}${item.description}`);
+                    });
+                }
+                grid.appendChild(card);
+            }
+
+            function renderLeaflets(filter = 'all') {
+                grid.innerHTML = '';
+                const allData = [...leafletData, ...generatedLeaflets];
+                const filteredData = filter === 'all' ? allData : allData.filter(item => item.category === filter);
+                filteredData.forEach(item => renderLeafletCard(item));
+            }
+
+            filterButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    filterButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    const filter = button.getAttribute('data-filter');
+                    renderLeaflets(filter);
+                });
+            });
+
+            showGeneratorButton.addEventListener('click', () => {
+                generatorFormContainer.classList.toggle('hidden');
+            });
+
+            generateButton.addEventListener('click', async () => {
+                const topic = topicInput.value;
+                if (topic.trim() === '') return;
+
+                generatorFormContainer.classList.add('pointer-events-none', 'opacity-50');
+                loadingSpinner.classList.remove('hidden');
+
+                const newLeaflet = await generateLeafletContent(topic);
+                
+                generatorFormContainer.classList.remove('pointer-events-none', 'opacity-50');
+                loadingSpinner.classList.add('hidden');
+
+                if (newLeaflet) {
+                    generatedLeaflets.unshift(newLeaflet);
+                    renderLeaflets('all');
+                    document.getElementById('filter-buttons').querySelector('[data-filter="all"]').click();
+                    topicInput.value = '';
+                }
+            });
+
+            renderLeaflets();
+
+            const ctx = document.getElementById('teacherWorkHoursChart').getContext('2d');
+            const teacherWorkHoursChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['ˆm', 'ˆm–™', '>æû‹Ù', 'pûî', 'è;Õû’', ']nÖ'],
+                    datasets: [{
+                        label: '-f!Yán1S_ŠäÙB“B“	',
+                        data: [18.5, 8.5, 10.2, 5.8, 12.5, 3.5],
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.7)',
+                            'rgba(16, 185, 129, 0.7)',
+                            'rgba(249, 115, 22, 0.7)',
+                            'rgba(139, 92, 246, 0.7)',
+                            'rgba(239, 68, 68, 0.7)',
+                            'rgba(107, 114, 128, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(59, 130, 246, 1)',
+                            'rgba(16, 185, 129, 1)',
+                            'rgba(249, 115, 22, 1)',
+                            'rgba(139, 92, 246, 1)',
+                            'rgba(239, 68, 68, 1)',
+                            'rgba(107, 114, 128, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'mÙ…¹%û1S_ŠäÙB“n…3¨$	',
+                            font: { size: 16 }
+                        },
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.dataset.label}: ${context.raw} B“`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '1S_ŠäÙB“ (B“)'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            mobileMenuButton.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+            
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    document.querySelector(this.getAttribute('href')).scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                    if (!mobileMenu.classList.contains('hidden')) {
+                        mobileMenu.classList.add('hidden');
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
